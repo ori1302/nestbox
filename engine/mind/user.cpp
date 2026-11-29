@@ -6,10 +6,11 @@
 namespace nestbox {
 
 namespace {
-// Typing fast from 6.8 keys a second (about 80 words a minute, at 5 keys a word) held for FAST_HOLD_MS, back below 5.3
-// (about 65) for CALM_MS. Single words reach 10 keys a second, which RATE_MIN_MS and the hold even out.
-constexpr float FAST_KPS = 6.8f, CALM_KPS = 5.3f;
-constexpr uint32_t FAST_HOLD_MS = 2000, CALM_MS = 2000;
+// Typing fast from 7 keys a second (about 84 words a minute, at 5 keys a word; every key counts, corrections too) held
+// for FAST_HOLD_MS, back below 5.3 (about 65) for CALM_MS. Single words reach 10 keys a second, which RATE_MIN_MS and
+// the hold even out; ordinary typing comes in bursts near 7, so the hold is long enough to sit them out.
+constexpr float FAST_KPS = 7.0f, CALM_KPS = 5.3f;
+constexpr uint32_t FAST_HOLD_MS = 3000, CALM_MS = 2000;
 constexpr double MAX_KEYS = 1000;
 constexpr double MAX_IDLE_S = 1e7;
 
