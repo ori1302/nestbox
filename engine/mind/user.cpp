@@ -10,7 +10,7 @@ namespace {
 // for FAST_HOLD_MS, back below 5.3 (about 65) for CALM_MS. Single words reach 10 keys a second, which RATE_MIN_MS and
 // the hold even out; ordinary typing comes in bursts near 7, so the hold is long enough to sit them out.
 constexpr float FAST_KPS = 7.0f, CALM_KPS = 5.3f;
-constexpr uint32_t FAST_HOLD_MS = 2500, CALM_MS = 2000;
+constexpr uint32_t FAST_HOLD_MS = 2000, CALM_MS = 2000;
 constexpr double MAX_KEYS = 1000;
 constexpr double MAX_IDLE_S = 1e7;
 

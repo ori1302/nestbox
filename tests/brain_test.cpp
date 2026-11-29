@@ -403,8 +403,8 @@ void typing_speed() {
         report(quick, R"({"from":"mac","keys":3,"idle":0})", t);
         if (quick.decide(t) == Look::TypeFast && !fast_at) fast_at = t;
     }
-    check(fast_at && fast_at - 1000 >= 3250 && fast_at - 1000 <= 5000,
-          "12 keys a second: fast only once kept up for 2.5 s past the first ones (" + std::to_string(fast_at - 1000) + " ms)");
+    check(fast_at && fast_at - 1000 >= 2750 && fast_at - 1000 <= 5000,
+          "12 keys a second: fast only once kept up for 2 s past the first ones (" + std::to_string(fast_at - 1000) + " ms)");
     uint32_t slow_at = 0;
     const uint32_t slower = t;
     for (; t <= slower + 8000; t += 250) {
