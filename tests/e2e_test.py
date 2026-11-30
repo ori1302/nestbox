@@ -20,6 +20,7 @@ import re
 import selectors
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 import urllib.error
@@ -121,9 +122,11 @@ class Session:
             time.sleep(POLL_S)
         return seen
 
-    def hook(self, payload):
+    def hook(self, payload, project=None):
         """Runs the hooks example's commands for this payload, as Claude Code would: every command whose event and
-        matcher fit it (the matcher is tested against the tool name, or a notification's type)."""
+        matcher fit it (the matcher is tested against the tool name, or a notification's type). They run in the
+        project's folder (CLAUDE_PROJECT_DIR), else in an empty one."""
+        env = {**self.sim.env(), 'CLAUDE_PROJECT_DIR': project} if project else self.sim.env()
         with open(HOOKS_EXAMPLE) as f:
             entries = json.load(f)['hooks'].get(payload['hook_event_name'], [])
         target = payload.get('tool_name', payload.get('notification_type', ''))
@@ -132,7 +135,7 @@ class Session:
                 continue
             for h in entry['hooks']:
                 r = subprocess.run(h['command'], shell=True, input=json.dumps(payload).encode(), capture_output=True,
-                                   env=self.sim.env(), timeout=5)
+                                   env=env, cwd=project or tempfile.gettempdir(), timeout=5)
                 check(r.returncode == 0, f'the hook for {payload["hook_event_name"]} exits 0')
 
 
@@ -218,6 +221,13 @@ def claude_code(t):
     t.hook({**base, 'hook_event_name': 'UserPromptSubmit', 'prompt': 'please refactor the secret module'})
     n = t.pet.note('claude', SESSION[:8])
     check(n and n['state'] == 'working' and n['line'] == 'p: thinking', 'a prompt: working, the project and "thinking"')
+    with tempfile.TemporaryDirectory() as project:
+        os.makedirs(os.path.join(project, '.claude'))
+        with open(os.path.join(project, '.claude', 'nestbox-name'), 'w') as f:
+            f.write('Shop app\n')
+        t.hook({**base, 'hook_event_name': 'UserPromptSubmit', 'prompt': 'hi'}, project)
+    n = t.pet.note('claude', SESSION[:8])
+    check(n['line'] == 'Shop app: thinking', f'.claude/nestbox-name names the project ({n["line"]})')
     five, week = t.pet.note('claude', 'usage/5h'), t.pet.note('claude', 'usage/wk')
     check(five and week and five['showing'] == ['gauge'] and week['showing'] == ['gauge'],
           'the plan\'s usage: two gauges')
