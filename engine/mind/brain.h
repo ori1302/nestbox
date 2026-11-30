@@ -29,6 +29,7 @@ public:
     static constexpr uint32_t ON_MS = 15 * MINUTE_MS, QUIET_MS = HOUR_MS, MOMENT_MS = 8 * SECOND_MS;
     static constexpr uint32_t DEVICE_QUIET_MS = 8 * HOUR_MS;     // the long press
     static constexpr uint32_t QUIET_OFF_MS = 4000;              // "quiet off" in the status bar
+    static constexpr uint32_t AGAIN_MS = 8000;                  // the last words, shown again
     static constexpr uint32_t WAIT_MAX_MS = 12 * HOUR_MS;        // what waits for the user gives up after this
     static constexpr uint32_t MOMENT_WAIT_MS = MINUTE_MS;        // a moment that cannot show yet gives up after this
     // A question waves for CALL_MS, then waits calmly and waves again for RECALL_MS every RECALL_EVERY_MS.
@@ -67,11 +68,13 @@ public:
     // A report from a source of activity; returns its warnings.
     std::vector<std::string> user(const Fields& f, uint32_t now_ms) { return user_.report(f, now_ms); }
     // The device's own input. tap: a single press or a tap on the case; dismiss: a double press; quiet_press: a long
-    // press; shake: the motion sensor; computer: the USB host slept or woke. Each returns what it did ("" for a
-    // double press with nothing to dismiss: then the device brings out the next pet).
+    // press; again: a case's B key; shake: the motion sensor; computer: the USB host slept or woke. Each returns what
+    // it did ("" for a double press with nothing to dismiss: then the device brings out the next pet).
     std::string tap(uint32_t now_ms);
     std::string dismiss(uint32_t now_ms);
     std::string quiet_press(uint32_t now_ms);
+    // Shows the last words a sender put on the pet again, for AGAIN_MS, quiet or not.
+    std::string again(uint32_t now_ms);
     std::string shake(uint32_t now_ms);
     std::string computer(bool asleep, uint32_t now_ms);
 
@@ -224,6 +227,7 @@ private:
     const Egg* egg_ = nullptr;                   // the pet out's egg, as last shown
     bool playing_ = false;                       // its own life is a pastime now
     std::map<std::string, Kept> notes_;          // by lower-case name
+    std::string last_words_;                     // the last say, or a line that ended or asked something (again())
     std::string body_owner_;                     // the note whose steps the body plays
     // Fair share: how much of its SHARE_MS each sender has used (none listed: none used), counted up to when; who
     // had the body since then, and whether that used its share.

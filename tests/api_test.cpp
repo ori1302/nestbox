@@ -89,9 +89,18 @@ void the_device_is_its_own() {
     check(json(d.input(R"({"press":"single"})", 6000).body).str("input") == "petted", "its own button pats the pet");
     check(json(d.input(R"({"press":"long"})", 7000).body).str("input") == "quiet on", "a long press: quiet");
     check(json(d.input(R"({"gesture":"shake"})", 8000).body).str("input") == "dizzy", "a shake: dizzy");
-    Door twice, back;
-    const Response by_double = twice.input(R"({"press":"double"})", 6000), by_back = back.input(R"({"press":"back"})", 6000);
-    check(by_back.status == by_double.status && by_back.body == by_double.body, "a B press does what a double press does");
+    check(json(d.input(R"({"press":"again"})", 9000).body).str("input") == "nothing to show again",
+          "B with no words yet: nothing to show");
+    d.tell(R"({"from":"ci","state":"failed","say":"build broke"})", 10000);
+    d.tell(R"({"from":"claude","id":"s1","state":"working","line":"p: thinking"})", 11000);
+    const uint32_t later = 10000 + 10 * 60 * 1000;
+    d.device.brain.decide(later);
+    check(d.device.brain.saying(later).empty(), "the words have gone");
+    check(json(d.input(R"({"press":"again"})", later).body).str("input") == "again: build broke" &&
+              d.device.brain.saying(later + 1000) == "build broke",
+          "B shows the last words again; a working line is not words to show again");
+    d.device.brain.decide(later + Brain::AGAIN_MS + 1000);   // as each frame does
+    check(d.device.brain.saying(later + Brain::AGAIN_MS + 1000).empty(), "for a moment");
 }
 
 void tell_replies() {
@@ -372,8 +381,9 @@ void resting() {
     r = d.input(R"({"press":"single"})", told + 21 * MIN + S);
     check(!contains(r.body, "woke the screen"), "the next press is a pat again");
     d.device.screen_state = ScreenState::Off;
-    r = d.input(R"({"press":"back"})", told + 21 * MIN + 2 * S);
-    check(contains(r.body, "woke the screen"), "a B press in the dark only wakes the screen too");
+    r = d.input(R"({"press":"again"})", told + 21 * MIN + 2 * S);
+    check(contains(r.body, "again: hi") && d.device.screen_state == ScreenState::Awake,
+          "B in the dark wakes the screen and shows the last words");
     d.device.settings.screen.dim_after = 1;
     d.input(R"({"computer":"asleep"})", told + 30 * MIN);
     check(update_rest(d.device, told + 30 * MIN + S) == ScreenState::Dim, "the computer going to sleep is no activity");

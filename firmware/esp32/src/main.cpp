@@ -275,12 +275,13 @@ void frame_task(void* arg) {
 // setup over; held 20 s, it resets everything but the pets).
 // Without PWR, BOOT is the pet's button too: press, double press, and a hold let go before the countdown shows at
 // BOOT_COUNTDOWN_MS is the long press (quiet). Held on, the countdown runs; letting go then shows the address.
-// The classic case's A key is the pet's button as well; any press of B is "back" (dismiss, else the next pet).
+// The classic case's A key is a second BOOT, holds included. Its B key shows the last words again ("again"), and
+// its long press is quiet instead of BOOT's.
 void sense_task(void* arg) {
     App& app = *static_cast<App*>(arg);
     const bool imu_ok = imu::begin();
     note("imu: %s\n", imu_ok ? "QMI8658 ready" : "no QMI8658 found, taps and shakes are off");
-    Button power, boot, key_a, key_b;
+    Button power, boot, key_b;
     bool boot_was_held = false, boot_long = false;
     uint32_t boot_down_ms = 0;
     pinMode(board::BOOT, INPUT_PULLUP);
@@ -294,17 +295,13 @@ void sense_task(void* arg) {
         if (board::HAS_PWR)
             if (const char* press = power.poll(digitalRead(board::SYS_OUT) == LOW, now))
                 app.post_input(button_input(press));
-        if (board::KEY_A >= 0)   // A is the pet's button, as BOOT is
-            if (const char* press = key_a.poll(digitalRead(board::KEY_A) == LOW, now)) {
-                note("key a: %s\n", press);
-                app.post_input(button_input(press));
-            }
         if (board::KEY_B >= 0)
             if (const char* press = key_b.poll(digitalRead(board::KEY_B) == LOW, now)) {
                 note("key b: %s\n", press);
-                app.post_input(button_input("back"));
+                app.post_input(button_input(std::string(press) == "long" ? "long" : "again"));
             }
-        const bool boot_down = digitalRead(board::BOOT) == LOW;
+        const bool boot_down =
+            digitalRead(board::BOOT) == LOW || (board::KEY_A >= 0 && digitalRead(board::KEY_A) == LOW);
         if (const char* press = boot.poll(boot_down, now)) {
             if (board::HAS_PWR) app.show_name_until = now + Upkeep::SHOW_NAME_MS;
             else if (std::string(press) == "long") boot_long = true;   // decided when it is let go
@@ -315,8 +312,8 @@ void sense_task(void* arg) {
             if (boot_was_held) boot_down_ms = now;
             else if (boot_long) {
                 boot_long = false;
-                if (now - boot_down_ms < BOOT_COUNTDOWN_MS) app.post_input(button_input("long"));
-                else app.show_name_until = now + Upkeep::SHOW_NAME_MS;
+                if (now - boot_down_ms >= BOOT_COUNTDOWN_MS) app.show_name_until = now + Upkeep::SHOW_NAME_MS;
+                else if (board::KEY_B < 0) app.post_input(button_input("long"));
             }
             app.post_input(boot_was_held ? R"({"boot":"down"})" : R"({"boot":"up"})");
         }

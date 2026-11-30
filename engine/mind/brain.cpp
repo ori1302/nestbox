@@ -101,6 +101,10 @@ Brain::Told Brain::tell(const Fields& f, uint32_t now) {
         t.state = "over";
         return t;
     }
+    if (n.say.set() && !n.say.value.empty()) last_words_ = n.say.value;
+    else if (n.line.set() && !n.line.value.empty() &&
+             (is_result(n.state) || n.state == State::Failing || n.state == State::Asking))
+        last_words_ = n.line.value;
     if (n.state == State::None && n.until == Until::None && quiet_except(ascii_lower(n.from), now)) {
         t.why = "quiet is on, so this was skipped";
         return t;
@@ -649,6 +653,18 @@ std::string Brain::quiet_press(uint32_t now) {
     n.for_ms = DEVICE_QUIET_MS;
     tell_device(n, now);
     return "quiet on";
+}
+
+std::string Brain::again(uint32_t now) {
+    update(now);
+    if (last_words_.empty()) return "nothing to show again";
+    Note n;
+    n.id = "again";
+    n.state = State::On;
+    n.say = {Part<std::string>::Kind::Set, last_words_};
+    n.for_ms = AGAIN_MS;
+    tell_device(n, now);
+    return "again: " + last_words_;
 }
 
 std::string Brain::shake(uint32_t now) {
