@@ -20,6 +20,8 @@ constexpr int I2C_SDA = 48, I2C_SCL = 47;
 constexpr int IMU_ADDR = 0x6B;
 
 constexpr int BOOT = 0;               // the BOOT button, low while pressed; an ordinary input once running
+// The classic case's A and B: tact switches from free header pins to GND, low while pressed. Unwired, they read high.
+constexpr int KEY_A = 12, KEY_B = 11;
 
 // No PWR button and no power hold: on battery the board runs while the battery is connected. BOOT is the pet's
 // button (main.cpp).
@@ -39,6 +41,7 @@ constexpr int I2C_SDA = 11, I2C_SCL = 10;
 constexpr int IMU_ADDR = 0x6B;
 
 constexpr int BOOT = 0;               // the BOOT button, low while pressed; an ordinary input once running
+constexpr int KEY_A = -1, KEY_B = -1;   // no A and B keys
 
 #ifdef NESTBOX_BOARD_V1
 // First revision: these sit on GPIO33/35/36, which the S3R8's in-package octal PSRAM uses. The firmware needs PSRAM,

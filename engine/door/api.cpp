@@ -754,7 +754,8 @@ Response handle_pair(Device& d, const ApiRequest& q) {
             .text());
 }
 
-// The device's own input: its button ("press"), motion sensor ("gesture") and USB port ("computer").
+// The device's own input: its button ("press"), motion sensor ("gesture") and USB port ("computer"). A "back"
+// press comes from a case's B key and does what a double press does.
 Response handle_input(Device& d, const ApiRequest& q) {
     Fields f;
     Response error;
@@ -773,7 +774,8 @@ Response handle_input(Device& d, const ApiRequest& q) {
     if (!press.empty() || !gesture.empty()) {
         const bool was_off = d.screen_state == ScreenState::Off;
         wake(d, q.now);
-        if (was_off && (press == "single" || gesture == "tap")) return ok("woke the screen");   // not a pat in the dark
+        if (was_off && (press == "single" || press == "back" || gesture == "tap"))
+            return ok("woke the screen");   // not a pat in the dark
     }
     if (f.has("boot")) {
         const std::string state = f.str("boot");
@@ -800,14 +802,14 @@ Response handle_input(Device& d, const ApiRequest& q) {
     }
     if (gesture == "shake") return ok(d.brain.shake(q.now));
     if (press == "long") return ok(d.brain.quiet_press(q.now));
-    if (press == "double") {
+    if (press == "double" || press == "back") {
         const std::string did = d.brain.dismiss(q.now);
         if (!did.empty()) return ok(did);
         if (const std::optional<std::string> problem = switch_pet(d, "next", q.now))
             return error_reply(d, 400, "nothing to dismiss; " + *problem);
         return ok("pet " + (d.shelf.coming().empty() ? d.shelf.id(d.shelf.current()) : d.shelf.coming()));
     }
-    return error_reply(d, 400, "needs press (single, double, long), gesture (tap, shake), boot or computer");
+    return error_reply(d, 400, "needs press (single, double, long, back), gesture (tap, shake), boot or computer");
 }
 
 Response serve_help(Device& d, const ApiRequest&) {

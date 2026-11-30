@@ -275,14 +275,17 @@ void frame_task(void* arg) {
 // setup over; held 20 s, it resets everything but the pets).
 // Without PWR, BOOT is the pet's button too: press, double press, and a hold let go before the countdown shows at
 // BOOT_COUNTDOWN_MS is the long press (quiet). Held on, the countdown runs; letting go then shows the address.
+// The classic case's A key is the pet's button as well; any press of B is "back" (dismiss, else the next pet).
 void sense_task(void* arg) {
     App& app = *static_cast<App*>(arg);
     const bool imu_ok = imu::begin();
     note("imu: %s\n", imu_ok ? "QMI8658 ready" : "no QMI8658 found, taps and shakes are off");
-    Button power, boot;
+    Button power, boot, key_a, key_b;
     bool boot_was_held = false, boot_long = false;
     uint32_t boot_down_ms = 0;
     pinMode(board::BOOT, INPUT_PULLUP);
+    if (board::KEY_A >= 0) pinMode(board::KEY_A, INPUT_PULLUP);
+    if (board::KEY_B >= 0) pinMode(board::KEY_B, INPUT_PULLUP);
     TickType_t wake = xTaskGetTickCount();
     for (;;) {
         const uint32_t now = millis();
@@ -291,6 +294,16 @@ void sense_task(void* arg) {
         if (board::HAS_PWR)
             if (const char* press = power.poll(digitalRead(board::SYS_OUT) == LOW, now))
                 app.post_input(button_input(press));
+        if (board::KEY_A >= 0)   // A is the pet's button, as BOOT is
+            if (const char* press = key_a.poll(digitalRead(board::KEY_A) == LOW, now)) {
+                note("key a: %s\n", press);
+                app.post_input(button_input(press));
+            }
+        if (board::KEY_B >= 0)
+            if (const char* press = key_b.poll(digitalRead(board::KEY_B) == LOW, now)) {
+                note("key b: %s\n", press);
+                app.post_input(button_input("back"));
+            }
         const bool boot_down = digitalRead(board::BOOT) == LOW;
         if (const char* press = boot.poll(boot_down, now)) {
             if (board::HAS_PWR) app.show_name_until = now + Upkeep::SHOW_NAME_MS;

@@ -25,7 +25,7 @@ using TxtRecord = std::vector<std::pair<std::string, std::string>>;
 TxtRecord bonjour_txt(const std::string& pet, const std::string& id, const std::string& mdns_host);
 
 // POST /v1/input bodies for the device's own hardware.
-std::string button_input(const std::string& press);     // "single", "double" or "long"
+std::string button_input(const std::string& press);     // "single", "double", "long" or "back"
 std::string sensor_input(const std::string& gesture);   // "tap" or "shake"
 std::string computer_input(bool asleep);                // the USB host suspended or resumed the bus
 
