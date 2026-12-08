@@ -122,11 +122,16 @@ class Session:
             time.sleep(POLL_S)
         return seen
 
-    def hook(self, payload, project=None):
+    def hook(self, payload, project=None, app=None):
         """Runs the hooks example's commands for this payload, as Claude Code would: every command whose event and
         matcher fit it (the matcher is tested against the tool name, or a notification's type). They run in the
-        project's folder (CLAUDE_PROJECT_DIR), else in an empty one."""
-        env = {**self.sim.env(), 'CLAUDE_PROJECT_DIR': project} if project else self.sim.env()
+        project's folder (CLAUDE_PROJECT_DIR), else in an empty one, and in the app Claude Code says it runs in
+        (CLAUDE_CODE_ENTRYPOINT), else in none."""
+        env = {k: v for k, v in self.sim.env().items() if k != 'CLAUDE_CODE_ENTRYPOINT'}
+        if project:
+            env['CLAUDE_PROJECT_DIR'] = project
+        if app:
+            env['CLAUDE_CODE_ENTRYPOINT'] = app
         with open(HOOKS_EXAMPLE) as f:
             entries = json.load(f)['hooks'].get(payload['hook_event_name'], [])
         target = payload.get('tool_name', payload.get('notification_type', ''))
@@ -279,7 +284,29 @@ def claude_code(t):
     check(t.pet.note('claude', SESSION[:8] + '/ask') is None, 'the answer: the question is gone')
     t.hook({**base, 'hook_event_name': 'SessionEnd', 'reason': 'other'})
     check(t.pet.note('claude', SESSION[:8]) is None, 'the session ends: its notes go')
-    t.pet.tell({'from': 'claude', 'state': 'over'})
+
+    # Claude Code in the Claude desktop app is a sender of its own, with usage of its own: here only a 5-hour number.
+    with open(os.path.join(home, 'claude-desktop-usage.json'), 'w') as f:
+        json.dump({'five_hour': {'used_percentage': 64, 'resets_at': later}, 'seven_day': None}, f)
+    with open(os.path.join(home, 'claude-desktop-usage.next'), 'w') as f:
+        f.write(f'{later} 0\n')
+    desktop = {**base, 'session_id': 'dk51a0c3e9f27b6d'}
+    t.hook({**base, 'hook_event_name': 'UserPromptSubmit', 'prompt': 'again'})
+    t.hook({**desktop, 'hook_event_name': 'UserPromptSubmit', 'prompt': 'hi'}, app='claude-desktop')
+    n = t.pet.note('claude-desktop', 'dk51a0c3')
+    check(n and n['state'] == 'working' and t.pet.note('claude', 'dk51a0c3') is None,
+          'the Claude desktop app: its own sender')
+    check(t.pet.note('claude-desktop', 'usage/5h') and t.pet.note('claude-desktop', 'usage/wk') is None
+          and t.pet.note('claude', 'usage/5h') and t.pet.note('claude', 'usage/wk'),
+          'its own usage, beside the other Claude\'s')
+    t.hook({**desktop, 'hook_event_name': 'Stop'}, app='claude-desktop')
+    check(t.pet.note('claude-desktop', 'usage/5h') is None and t.pet.note('claude', 'usage/5h'),
+          'it stops: only its gauges go')
+    t.hook({**desktop, 'hook_event_name': 'SessionEnd', 'reason': 'other'}, app='claude-desktop')
+    check(t.pet.note('claude-desktop', 'dk51a0c3') is None, 'its session ends: its notes go')
+    t.hook({**base, 'hook_event_name': 'SessionEnd', 'reason': 'other'})
+    for sender in ('claude', 'claude-desktop'):
+        t.pet.tell({'from': sender, 'state': 'over'})
 
 
 def replies_and_lifetimes(t):

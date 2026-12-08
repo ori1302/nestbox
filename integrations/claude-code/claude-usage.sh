@@ -6,11 +6,17 @@
 # renews as it needs to. Nothing here reads a sign-in. It asks at most every 5 minutes, and after a failure waits
 # 10, 20, then 30 minutes. Any other source can fill the same file: the statusLine in hooks.json does when Claude
 # Code runs in a terminal.
+#
+# Claude Code in the Claude desktop app sends as its own sender, "claude-desktop", as the hooks do; everywhere else it
+# is "claude". Each sender keeps its own numbers and asks on its own, so two Claudes on different accounts never show
+# each other's usage, and one that can't read its usage doesn't hold back the other.
 
+FROM=claude
+[ "${CLAUDE_CODE_ENTRYPOINT:-}" = claude-desktop ] && FROM=claude-desktop
 N=~/.nestbox
-USAGE=$N/claude-usage.json      # {"five_hour": {"used_percentage", "resets_at"}, "seven_day": {...}}
-NEXT=$N/claude-usage.next       # the earliest time to ask again, and how many misses in a row
-LAST=$N/claude-usage.last       # what /usage printed last, for when the gauges don't show
+USAGE=$N/$FROM-usage.json       # {"five_hour": {"used_percentage", "resets_at"}, "seven_day": {...}}
+NEXT=$N/$FROM-usage.next        # the earliest time to ask again, and how many misses in a row
+LAST=$N/$FROM-usage.last        # what /usage printed last, for when the gauges don't show
 DEVICE=$N/device
 ASK_TIMEOUT_S=30
 
@@ -76,10 +82,10 @@ fi
 # The gauges: a window whose reset has passed is skipped; one that hasn't started yet (no reset time) shows its
 # number all the same.
 [ -s "$USAGE" ] && [ -s "$DEVICE" ] || exit 0
-jq -c '(.five_hour | {k: "5h", v: .}), (.seven_day | {k: "wk", v: .})
+jq -c --arg from "$FROM" '(.five_hour | {k: "5h", v: .}), (.seven_day | {k: "wk", v: .})
        | select(.v != null and (.v.resets_at == null or .v.resets_at > now))
        | (.v.used_percentage | round) as $p
-       | {from: "claude", id: ("usage/" + .k), state: "on", line: false, gauge: $p, label: .k,
+       | {from: $from, id: ("usage/" + .k), state: "on", line: false, gauge: $p, label: .k,
           color: (if $p >= 90 then "red" else "orange" end), for: "2m"}' "$USAGE" |
     while read -r tell; do
         curl -s -m 2 "$(head -1 "$DEVICE")/v1/tell" -H "Authorization: Bearer $(sed -n 's/^key=//p' "$DEVICE")" \
